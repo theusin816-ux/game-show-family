@@ -1,0 +1,62 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game Show Família</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;min-height:100vh;background:#0f5c63;color:#fff8e7;font:500 18px 'Bricolage Grotesque',sans-serif;text-align:center}
+main{max-width:1100px;margin:auto;padding:20px}
+h1{font-size:clamp(26px,4vw,54px);margin:12px 0}
+.s{display:inline-block;background:#fff8e7;color:#17252a;padding:12px 18px;margin:8px;box-shadow:5px 5px 0 #17252a;transform:rotate(-1deg);animation:in .4s}
+.s:nth-child(even){transform:rotate(1.5deg)}
+@keyframes in{from{scale:.3}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+button,input,select{font:inherit;padding:14px;margin:6px 0;width:100%;box-sizing:border-box;border:3px solid #17252a;border-radius:6px}
+button{background:#ffc43d;color:#17252a;font-weight:800}
+.v{background:#7be0a4}.qr{width:min(340px,70vw)}.code{font-size:64px;font-weight:800;letter-spacing:8px}
+</style><main id="app">Conectando…</main>
+<script>
+const $=id=>document.getElementById(id),app=$('app'),room=new URLSearchParams(location.search).get('sala'),tv=!room;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+let ws,S,token=get('t'+room),name='',last='',dead=false,end=0;
+const send=o=>ws.readyState===1&&ws.send(JSON.stringify(o));
+function connect(){ws=new WebSocket(location.origin.replace('http','ws'));
+ ws.onopen=()=>{last='';tv?send({t:'tv',origin:location.origin,code:get('code'),key:get('key')}):token||name?join():form()};
+ ws.onclose=()=>{if(!dead)setTimeout(connect,1500)};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);
+  if(m.t==='key'){set('code',m.code);set('key',m.key)}
+  if(m.t==='token'){token=m.token;set('t'+room,token)}
+  if(m.t==='ask')form();
+  if(m.t==='error')form(m.msg);
+  if(m.t==='closed'){dead=true;app.innerHTML='<h1>Sala encerrada</h1>'+(tv?'<button onclick="location.reload()">Criar nova sala</button>':'<p>Escaneie o novo QR Code na TV.</p>')}
+  if(m.t==='state'){S=m;end=Date.now()+m.left;draw()}};}
+function join(){send({t:'join',code:room,name,token})}
+function form(msg){last='';app.innerHTML=`<h1>Sala ${esc(room)}</h1><p>${esc(msg||'Entre na partida!')}</p><input id="n" maxlength="14" placeholder="Seu nome ou apelido"><button onclick="name=$('n').value;join()">Entrar</button>`}
+const slips=a=>a.map(t=>`<span class="s">${t}</span>`).join('');
+const rank=()=>[...S.players].sort((a,b)=>b.score-a.score).map((p,i)=>`<div><span class="s">${i+1}º ${p.av} ${esc(p.name)}: ${p.score}</span></div>`).join('');
+const who=()=>slips(S.players.map(p=>`${p.av} ${esc(p.name)} ${p.done?'✅':p.on?'✏️':'📵'}`));
+const btn=(l,t)=>`<button onclick="send({t:'${t}'})">${l}</button>`;
+function draw(){
+ const me=S.me,f=S.phase,playing=f==='lie'||f==='vote';let h='';
+ if(f==='lie'||f==='vote')h=`<p>Rodada ${S.round} de ${S.total} · <b id="time"></b>${S.paused?' · Pausado':''}</p><h1>${esc(S.q)}</h1>`;
+ if(tv){
+  if(f==='lobby')h=`<h1>Acesse pelo celular e entre na partida!</h1><img class="qr" src="${S.qr}" alt="QR Code"><div class="code">${S.code}</div><p>${esc(S.url)}</p><p>${S.players.filter(p=>p.on).length} conectados</p>`+slips(S.players.map(p=>`${p.av} ${esc(p.name)}${p.host?' 👑':''}`));
+  if(f==='lie')h+='<p>Invente uma mentira no celular!</p>'+who();
+  if(f==='vote')h+='<p>Qual é a verdade?</p><div>'+slips(S.opts.map(esc))+'</div><hr>'+who();
+  if(f==='reveal')h=`<h1>${esc(S.q)}</h1>`+S.reveal.map(o=>`<div class="s ${o.truth?'v':''}"><h2>${esc(o.text)}</h2>${o.truth?'VERDADE':'Mentira de '+esc(o.by.join(' e ')||'a casa')}<br>Escolheram: ${esc(o.votes.join(', ')||'ninguém')}</div>`).join('')+'<hr>'+rank();
+ }else{
+  if(f==='lobby')h=me.host?`<h1>Você é o anfitrião 👑</h1><select id="cat"><option>Todas</option>${S.cats.map(c=>`<option>${c}</option>`).join('')}</select><select id="rounds"><option value="3">3 rodadas</option><option value="5" selected>5 rodadas</option><option value="10">10 rodadas</option></select><select id="level"><option value="0">Fácil (75 s)</option><option value="1" selected>Médio (50 s)</option><option value="2">Difícil (30 s)</option></select><button onclick="send({t:'start',cat:$('cat').value,rounds:$('rounds').value,level:+$('level').value})">Começar (mínimo 2)</button>`:`<h1>Você entrou, ${esc(me.name)}!</h1><p>Espere o anfitrião começar.</p>`;
+  if(f==='lie')h+=me.done?'<p>Mentira enviada!</p>':`<p>${esc(me.err||'Escreva uma resposta falsa convincente.')}</p><input id="lie" maxlength="40"><button onclick="send({t:'lie',text:$('lie').value})">Enviar mentira</button>`;
+  if(f==='vote')h+=me.done?'<p>Voto registrado!</p>':S.opts.map((o,i)=>o===me.own?'':`<button onclick="send({t:'vote',text:S.opts[${i}]})">${esc(o)}</button>`).join('');
+  if(f==='reveal')h='<h1>Olhe para a TV!</h1>'+(me.host?btn('Continuar','next'):'');
+  if(me.host&&playing)h+='<hr>'+btn(S.paused?'Retomar':'Pausar','pause');
+  if(me.host&&(playing||f==='reveal'))h+=btn('Encerrar partida','stop');
+ }
+ if(f==='end')h='<h1>Resultado final 🏆</h1>'+rank()+(me&&me.host?btn('Jogar de novo','again')+btn('Fechar sala','close'):'');
+ // não redesenha a tela do celular à toa, para não apagar o que está sendo digitado
+ const sig=tv?h:JSON.stringify([f,S.round,S.paused,me,S.opts]);
+ if(sig!==last){const typed=$('lie')?.value;app.innerHTML=h;last=sig;if(typed&&$('lie'))$('lie').value=typed}
+ tick();
+}
+function tick(){const t=$('time');if(t&&S)t.textContent=Math.ceil((S.paused?S.left:Math.max(0,end-Date.now()))/1000)+' s'}
+setInterval(tick,300);connect();
+</script></html>
