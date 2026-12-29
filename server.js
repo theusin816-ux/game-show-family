@@ -14,40 +14,53 @@ function push(r){
  if(!on(r).some(p=>p.id===r.host))r.host=on(r)[0]?.id||r.host;
  const f=r.phase,q=r.qs[r.i],show=f==='reveal';
  const base={t:'state',code:r.code,qr:r.qr,url:r.url,phase:f,paused:!!r.paused,left:r.paused||Math.max(0,r.end-Date.now()),dur:r.dur,secs:r.secs,
-  round:r.i+1,total:r.qs.length,quick:r.i%2===1,cats:Object.keys(Q),cat:q&&Object.keys(Q).find(c=>Q[c].includes(q)),
-  turn:r.players.find(p=>p.id===r.turn)?.name,
+  round:r.i+1,total:r.qs.length,quick:r.i%2===1,final:r.i===r.qs.length-1,cats:Object.keys(Q),cat:q&&Object.keys(Q).find(c=>Q[c].includes(q)),
+  turn:r.players.find(p=>p.id===r.turn)?.name,hmode:r.players.find(p=>p.id===r.turn)?.mode,
+  rival:r.players.find(p=>p.id===r.rival)?.name,cover:r.cover,bonus:r.bonus,
   players:r.players.map(p=>({name:p.name,av:p.av,score:p.score,gain:p.gain,bet:p.bet,on:!!p.ws,host:p.id===r.host,done:f==='bet'?!!p.bet:!!p.vote}))};
- send(r.tv,{...base,q:f==='bet'?null:q?.[0],opts:f==='ask'||f==='answer'||show?r.opts:[],answer:show?q[1]:null,said:show?r.said:null});
- for(const p of r.players)send(p.ws,{...base,me:{name:p.name,host:p.id===r.host,score:p.score,bet:p.bet,gain:p.gain,done:!!p.vote,turn:p.id===r.turn,mode:p.mode,cool:p.cool>Date.now(),max:Math.max(100,Math.floor(p.score/2))}});
+ send(r.tv,{...base,q:f==='bet'?null:q?.[0],opts:f==='ask'||(f==='answer'&&base.hmode==='multi')||show?r.opts:[],answer:show?q[1]:null,said:show?r.said:null});
+ for(const p of r.players)send(p.ws,{...base,me:{name:p.name,guess:p.guess,shield:p.shield,tip:p.tip,hide:p.hide,saved:p.saved,rival:p.id===r.rival,fan:!!r.fans?.has(p.id),host:p.id===r.host,score:p.score,bet:p.bet,gain:p.gain,done:!!p.vote,turn:p.id===r.turn,mode:p.mode,cool:p.cool>Date.now(),max:Math.max(100,Math.floor(p.score/2))}});
 }
 function phase(r,ph){r.phase=ph;r.paused=0;r.end=0;clearTimeout(r.timer);
- if(ph==='bet'){r.turn=r.said=null;r.opts=mix(r.qs[r.i].slice(1));r.players.forEach(p=>{p.vote=p.bet=p.mode=null;p.gain=p.cool=0});run(r,20000);}
+ if(ph==='bet'){r.turn=r.said=r.rival=r.cover=null;r.bonus=false;r.fans=new Set();r.players.forEach(p=>{p.hide=p.guess=null;p.saved=false});r.opts=mix(r.qs[r.i].slice(1));r.players.forEach(p=>{p.vote=p.bet=p.mode=null;p.gain=p.cool=0});run(r,20000);}
  if(ph==='ask'||ph==='buzz'||ph==='answer')run(r,r.secs*1000);
- if(ph==='reveal'){const a=norm(r.qs[r.i][1]);
+ if(ph==='reveal'){const a=norm(r.qs[r.i][1]),k=r.i===r.qs.length-1?2:1;r.right=null;
   for(const p of r.players){if(r.i%2&&p.id!==r.turn)continue;
    const g=norm(p.vote||''),open=p.mode==='open';
    const ok=g===a||(open&&g.length>=a.length*.4&&g.length>=3&&a.includes(g));
-   const old=p.score;p.score=ok?old+p.bet*(open?2:1):Math.max(200,old-p.bet);p.gain=p.score-old;
-   if(p.id===r.turn)r.said=p.vote;}}
+   if(p.id===r.turn)r.right=ok;
+   const old=p.score;if(!ok&&p.shield){p.shield=0;p.saved=true;if(p.id===r.turn)r.said=p.vote;continue;}p.score=ok?old+p.bet*k*(open?2:1):Math.max(200,old-p.bet*k);p.gain=p.score-old;
+   if(p.id===r.turn)r.said=p.vote;}
+  const h=r.players.find(p=>p.id===r.turn),v=r.players.find(p=>p.id===r.rival);
+  if(h&&v&&r.cover){const ok=h.gain>0,x=Math.round(h.bet/2)*k*(ok?1:-1);
+   for(const [p,d] of [[h,x],[v,-x]]){const old=p.score;p.score=Math.max(200,old+d);p.gain+=p.score-old;}}
+  if(r.right!==null&&r.i%2)for(const p of r.players)if(p.guess!==null){const old=p.score;p.score=Math.max(200,old+p.bet*k*(p.guess===r.right?1:-1));p.gain=p.score-old;}}
 }
 function after(r){ // o que vem quando o tempo acaba ou todos respondem
  if(r.phase==='bet'){r.players.forEach(p=>p.bet=p.bet||100);phase(r,r.i%2?'buzz':'ask')}else phase(r,'reveal');}
 function run(r,ms){if(!r.paused)r.dur=r.phase==='bet'?20000:r.secs*1000;r.end=Date.now()+ms;r.timer=setTimeout(()=>{after(r);push(r)},ms);}
 function check(r){if(r.paused||!on(r).length)return;
- if((r.phase==='bet'&&on(r).every(p=>p.bet))||(r.phase==='ask'&&on(r).every(p=>p.vote)))after(r);}
+ if((r.phase==='bet'&&on(r).every(p=>p.bet))||(r.phase==='ask'&&on(r).every(p=>p.vote))||(r.phase==='answer'&&r.players.find(p=>p.id===r.turn)?.vote&&(!r.rival||r.cover!==null)&&on(r).every(p=>p.id===r.turn||p.guess!==null||(p.id===r.rival&&r.cover))))after(r);}
 function act(r,p,m){const live=!r.paused;
- if(m.t==='bet'&&r.phase==='bet'&&live&&!p.bet)p.bet=Math.min(Math.max(100,Math.floor(p.score/2)),Math.max(100,Math.round(+m.v)||100));
+ if(m.t==='bet'&&r.phase==='bet'&&live&&!p.bet)p.bet=[100,200,300].includes(+m.v)?+m.v:100;
  if(m.t==='buzz'&&r.phase==='buzz'&&live&&!(p.cool>Date.now())){
   if(r.secs*1000-(r.end-Date.now())<4000){p.cool=Date.now()+2000;setTimeout(()=>push(r),2100)}
   else{r.turn=p.id;phase(r,'answer')}}
  if(m.t==='mode'&&r.phase==='answer'&&p.id===r.turn&&!p.mode)p.mode=m.v==='open'?'open':'multi';
  if(m.t==='vote'&&live&&!p.vote&&(r.phase==='ask'||(r.phase==='answer'&&p.id===r.turn&&p.mode))){
-  p.vote=p.mode==='open'?String(m.v||'').trim().slice(0,40):r.opts[+m.v];
-  if(r.phase==='answer'&&p.vote)phase(r,'reveal');}
+  p.vote=p.mode==='open'?String(m.v||'').trim().slice(0,40):r.opts[+m.v];}
+ const mine=r.phase==='answer'&&p.id===r.turn;
+ if(m.t==='guess'&&r.phase==='answer'&&live&&!mine&&p.guess===null&&!(p.id===r.rival&&r.cover))p.guess=!!m.v;
+ if(m.t==='dare'&&mine&&p.mode==='open'&&!p.vote&&!r.rival){const v=r.players[+m.v];if(v&&v!==p&&v.ws)r.rival=v.id;}
+ if(m.t==='cover'&&r.phase==='answer'&&p.id===r.rival&&r.cover===null)r.cover=!!m.v;
+ if(m.t==='tip'&&live&&p.tip&&!p.vote&&(r.phase==='ask'||(mine&&p.mode==='multi'))){p.tip=0;p.hide=mix([0,1,2,3].filter(i=>r.opts[i]!==r.qs[r.i][1])).slice(0,2);}
+ if(m.t==='fan'&&r.phase==='reveal'&&r.said&&p.id!==r.turn){r.fans.add(p.id);const h=r.players.find(x=>x.id===r.turn);
+  if(h.mode==='open'&&!r.bonus&&r.fans.size>(r.players.length-1)/2){r.bonus=true;h.score+=100;h.gain+=100;}}
+ if(m.t==='vote'&&mine&&p.vote&&r.end-Date.now()>8000){clearTimeout(r.timer);run(r,8000);}
  if(p.id!==r.host)return;
  if(m.t==='start'&&r.phase==='lobby'&&on(r).length>=2){
   const pool=Q[m.cat]||Object.values(Q).flat();r.qs=mix(pool).slice(0,Math.min(+m.rounds||6,pool.length));
-  r.i=0;r.players.forEach(p=>p.score=1000);phase(r,'bet');}
+  r.i=0;r.players.forEach(p=>{p.score=1000;p.shield=p.tip=+p.help});phase(r,'bet');}
  if(m.t==='next'&&r.phase==='reveal'){if(r.i+1<r.qs.length){r.i++;phase(r,'bet')}else phase(r,'end');}
  if(m.t==='pause'&&['bet','ask','buzz','answer'].includes(r.phase)){
   if(r.paused){run(r,r.paused);r.paused=0}else{r.paused=Math.max(1,r.end-Date.now());clearTimeout(r.timer)}}
@@ -55,8 +68,8 @@ function act(r,p,m){const live=!r.paused;
  if(m.t==='again'&&r.phase==='end'){r.i=0;r.qs=[];r.players.forEach(p=>p.score=1000);phase(r,'lobby');}
  if(m.t==='close'){clearTimeout(r.timer);[r.tv,...r.players.map(p=>p.ws)].forEach(w=>send(w,{t:'closed'}));rooms.delete(r.code);}
 }
-const server=http.createServer((q,s)=>{const img=q.url.startsWith('/menu.jpg');s.writeHead(200,{'content-type':img?'image/jpeg':'text/html; charset=utf-8'});
- fs.createReadStream(__dirname+(img?'/menu.jpg':'/index.html')).on('error',()=>s.end()).pipe(s)});
+const server=http.createServer((q,s)=>{const img=q.url.match(/^\/(menu|botao)\.jpg/);s.writeHead(200,{'content-type':img?'image/jpeg':'text/html; charset=utf-8'});
+ fs.createReadStream(__dirname+(img?'/'+img[1]+'.jpg':'/index.html')).on('error',()=>s.end()).pipe(s)});
 new WebSocketServer({server,maxPayload:2000}).on('connection',ws=>{
  let r,p;ws.alive=true;ws.on('pong',()=>ws.alive=true);
  ws.on('message',async raw=>{let m;try{m=JSON.parse(raw)}catch{return}if(!m)return;
@@ -72,9 +85,10 @@ new WebSocketServer({server,maxPayload:2000}).on('connection',ws=>{
     if(!name)return send(ws,{t:'ask'});
     if(r.phase!=='lobby'||r.players.length>=12)return send(ws,{t:'error',msg:'A partida já começou ou a sala está cheia.'});
     if(r.players.some(x=>norm(x.name)===norm(name)))return send(ws,{t:'error',msg:'Esse nome já está na sala.'});
-    p={id:id(),token:id(),name,av:['🦊','🐸','🐼','🦁','🐙','🦉','🐯','🐨','🐵','🦄','🐧','🐝'][r.players.length],score:1000};r.players.push(p);r.host=r.host||p.id;}
+    p={id:id(),token:id(),name,help:!!m.help,shield:+!!m.help,tip:+!!m.help,av:['🦊','🐸','🐼','🦁','🐙','🦉','🐯','🐨','🐵','🦄','🐧','🐝'][r.players.length],score:1000};r.players.push(p);r.host=r.host||p.id;}
    p.ws=ws;send(ws,{t:'token',token:p.token});return push(r);}
   if(r&&m.t==='cfg'&&r.tv===ws&&[20,40,60].includes(m.secs))r.secs=m.secs;
+  if(m.t==='emoji'){if(r&&p&&p.ws===ws&&r.phase==='answer'&&p.id!==r.turn&&!(Date.now()-p.last<500)){p.last=Date.now();send(r.tv,{t:'emoji',v:+m.v});}return;}
   if(r&&p&&p.ws===ws&&rooms.has(r.code)){r.seen=Date.now();act(r,p,m);if(rooms.has(r.code)){check(r);push(r)}}
  });
  ws.on('close',()=>{if(!r)return;if(p&&p.ws===ws)p.ws=null;if(r.tv===ws)r.tv=null;if(rooms.has(r.code)){check(r);push(r)}});

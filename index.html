@@ -26,17 +26,30 @@ h1.s{background:#1f63ad;color:#fff}.s:nth-child(3n){background:#d5f0ea}.s:nth-ch
 .s.c0{background:#1f63ad}.s.c1{background:#d93678}.s.c2{background:#207a50}.s.c3{background:#17496b}
 .red{background:#d6204e;border-radius:50%;clip-path:none;width:230px;height:230px;border:12px solid #fff;font-size:32px}
 body.hc{background:#000}body.hc main,body.hc .s{background:#fff!important;color:#000!important}body.hc button{background:#000;color:#fff}
+.x{position:fixed;top:3vh;right:3vw;width:64px;height:64px;margin:0;padding:0;font-size:32px;background:#d93678;clip-path:none;border-radius:50%;z-index:9}
+.full{position:fixed;inset:0;z-index:5;background:#1f63ad;display:grid;place-items:center}
+.pad{position:relative;width:min(100vw,56.25vh);aspect-ratio:9/16;background:url(botao.jpg) center/cover}
+.pad>*{position:absolute;margin:0;padding:0;box-sizing:border-box}
+.hit{background:none;border:0;box-shadow:none;clip-path:none;color:transparent}.hit:active{background:#fff5}
+.veil{display:grid;place-items:center;background:#17496be6;color:#fff;border-radius:16px;font:600 22px Oswald,sans-serif}
+.info{left:11%;width:78%;top:20.5%;height:4.2%;display:grid;place-items:center;background:#d5f0ea;font-size:min(3.6vw,2vh)}
+.host{top:1%;left:3%;right:3%;display:flex;gap:8px}.host button{margin:0;padding:6px;font-size:15px}
+input[type=checkbox]{width:auto;transform:scale(1.6);margin-right:10px;box-shadow:none}
+.emo{position:fixed;bottom:0;font-size:9vh;z-index:9;pointer-events:none;animation:up 3s linear forwards}@keyframes up{to{transform:translateY(-95vh);opacity:0}}
+.emos{display:flex;gap:6px}.emos button{font-size:34px;padding:8px}
 </style><main id="app">Conectando…</main>
 <script>
 const $=id=>document.getElementById(id),app=$('app'),room=new URLSearchParams(location.search).get('sala'),tv=!room;document.body.className=tv?'tv':'';let menu=tv,panel='';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
-let ws,S,token=get('t'+room),nick='',wait,last='',dead=false,end=0;
+let ws,S,token=get('t'+room),nick='',helpme=false,wait,last='',dead=false,end=0;
+const EM=['😂','👏','😮','🤔','🔥'];
 const send=o=>ws.readyState===1&&ws.send(JSON.stringify(o));
 function connect(){ws=new WebSocket(location.origin.replace('http','ws'));
  ws.onopen=()=>{last='';tv?send({t:'tv',origin:location.origin,code:get('code'),key:get('key')}):token||nick?join():form()};
  ws.onclose=()=>{if(!dead)setTimeout(connect,1500)};
  ws.onmessage=e=>{const m=JSON.parse(e.data);clearTimeout(wait);
+  if(m.t==='emoji'){const d=document.createElement('div');d.className='emo';d.textContent=EM[m.v]||'👏';d.style.right=(1+Math.random()*9)+'vw';document.body.append(d);setTimeout(()=>d.remove(),3000)}
   if(m.t==='key'){set('code',m.code);set('key',m.key)}
   if(m.t==='token'){token=m.token;set('t'+room,token)}
   if(m.t==='ask')form();
@@ -46,14 +59,14 @@ function connect(){ws=new WebSocket(location.origin.replace('http','ws'));
 function join(){
  last='';app.innerHTML='<h1>Entrando na sala…</h1>';
  clearTimeout(wait);wait=setTimeout(()=>form('O servidor não respondeu. Tente de novo.'),10000);
- send({t:'join',code:room,name:nick,token})}
+ send({t:'join',code:room,name:nick,token,help:helpme})}
 // "nick" e não "name": dentro de um onclick, "name" é o atributo do próprio botão
 function enter(){
- nick=$('n').value.trim();
+ nick=$('n').value.trim();helpme=!!$('help')?.checked;
  if(!nick)return form('Digite seu nome para entrar.');
  if(ws.readyState!==1)return form('Sem conexão. Espere um instante e tente de novo.');
  join()}
-function form(msg){clearTimeout(wait);last='';app.innerHTML=`<h1>Sala ${esc(room)}</h1><p>${esc(msg||'Entre na partida!')}</p><input id="n" maxlength="14" placeholder="Seu nome ou apelido" value="${esc(nick)}"><button onclick="enter()">Entrar</button>`}
+function form(msg){clearTimeout(wait);last='';app.innerHTML=`<h1>Sala ${esc(room)}</h1><p>${esc(msg||'Entre na partida!')}</p><input id="n" maxlength="14" placeholder="Seu nome ou apelido" value="${esc(nick)}"><p><label><input type="checkbox" id="help">Criança ou 60+: quero escudo e dica</label></p><button onclick="enter()">Entrar</button>`}
 const slips=a=>a.map(t=>`<span class="s">${t}</span>`).join('');
 const rank=()=>[...S.players].sort((a,b)=>b.score-a.score).map((p,i)=>`<div><span class="s">${i+1}º ${p.av} ${esc(p.name)}: ${p.score}</span></div>`).join('');
 const who=()=>slips(S.players.map(p=>`${p.av} ${esc(p.name)} ${p.done?'✅':p.on?'🤔':'📵'}`));
@@ -65,36 +78,57 @@ let voz=get('voz')==='1',hc=get('hc')==='1',spoken='';
 const skin=()=>document.body.classList.toggle('hc',hc);skin();
 const panels={config:()=>`<h1>Configurações</h1><p>Tempo para responder</p>${[20,40,60].map(n=>`<button class="c${S.secs===n?1:3}" onclick="send({t:'cfg',secs:${n}})">${n} segundos</button>`).join('')}<button onclick="voz=!voz;set('voz',voz?'1':'0');last='';draw()">Leitura em voz alta: ${voz?'ligada':'desligada'}</button><button onclick="hc=!hc;set('hc',hc?'1':'0');skin();last='';draw()">Alto contraste: ${hc?'ligado':'desligado'}</button><button onclick="full()">Tela cheia</button>`,creditos:()=>'<h1>Créditos</h1><p>Game Show Família, feito para reunir a família.</p>',sair:()=>'<h1>Até a próxima!</h1><p>Para sair, feche o navegador.</p>'};
 function menuHtml(){
- if(panel)return panels[panel]()+`<button onclick="open_('')">Voltar ao menu</button>`;
+ if(panel)return `<button class="x" aria-label="Fechar" onclick="open_('')">✕</button>`+panels[panel]()+`<button onclick="open_('')">Voltar ao menu</button>`;
  return '<div class="menu"><div class="art">'+[['jogar','Jogar',45],['config','Configurações',57],['creditos','Créditos',69.3],['sair','Sair',82.5]].map(([p,l,y])=>`<button style="top:${y}%" onclick="open_('${p}')">${l}</button>`).join('')+'</div></div>'}
-addEventListener('keydown',e=>{const b=[...document.querySelectorAll('.art button')],d={ArrowDown:1,ArrowUp:-1}[e.key];if(b.length&&d){e.preventDefault();b[(b.indexOf(document.activeElement)+d+b.length)%b.length].focus()}});
+addEventListener('keydown',e=>{if(panel&&['Escape','Backspace','GoBack'].includes(e.key)){e.preventDefault();return open_('')}const b=[...document.querySelectorAll('.art button')],d={ArrowDown:1,ArrowUp:-1}[e.key];if(b.length&&d){e.preventDefault();b[(b.indexOf(document.activeElement)+d+b.length)%b.length].focus()}});
 function draw(){
  if(!S)return;
  const me=S.me,f=S.phase,P=S.players;let h='';
- const head=['bet','ask','buzz','answer'].includes(f)?`<p>Rodada ${S.round} de ${S.total} · ${S.quick?'🔴 Relâmpago':'🎲 Todos jogam'} · <b id="time"></b>${S.paused?' · Pausado':''}</p>`:'';
+ const head=['bet','ask','buzz','answer'].includes(f)?`<p>Rodada ${S.round} de ${S.total} · ${S.quick?'🔴 Relâmpago':'🎲 Todos jogam'} · <b id="time"></b>${S.paused?' · Pausado':''}</p>${S.final?'<h2>🏁 Rodada final: vale o dobro!</h2>':''}`:'';
  const act=(t,v,l,c='')=>`<button class="${c}" onclick="send({t:'${t}',v:${v}})">${l}</button>`;
  const board=()=>[...P].sort((a,b)=>b.score-a.score).map((p,i)=>`<div><span class="s">${i+1}º ${p.av} ${esc(p.name)}: ${p.score}${f==='reveal'&&p.gain?` (${p.gain>0?'+':''}${p.gain})`:''}</span></div>`).join('');
  if(tv){
   if(f==='lobby')h=`<h1>Entre pelo celular!</h1><img class="qr" style="width:min(30vh,70vw)" src="${S.qr}" alt="QR Code"><div class="code">${S.code}</div><p>${esc(S.url)}</p>`+slips(P.map(p=>`${p.av} ${esc(p.name)}${p.host?' 👑':''}`))+`<br><button style="width:auto" onclick="menu=true;last='';draw()">Menu</button>`;
   if(f==='bet')h=head+`<h1 class="s">Próximo tema: ${esc(S.cat)}</h1><p>Façam suas apostas no celular!</p>`+who();
-  if(f==='ask'||f==='buzz'||f==='answer'){h=head+`<h1 class="s" id="q">${f==='buzz'?'':esc(S.q)}</h1>`+(f==='buzz'?'<p>Aperte o botão depois que a pergunta aparecer inteira!</p>':'<div class="grid">'+S.opts.map((o,i)=>`<div class="s c${i}">${'ABCD'[i]}) ${esc(o)}</div>`).join('')+'</div>')+(f==='answer'?`<h2>Vez de ${esc(S.turn)}</h2>`:f==='ask'?who():'');}
-  if(f==='reveal')h=`<h1 class="s">${esc(S.q)}</h1><h2>Resposta: ${esc(S.answer)}</h2>`+(S.quick?`<p>${S.turn?esc(S.turn)+' respondeu: '+esc(S.said||'nada'):'Ninguém apertou o botão.'}</p>`:'')+board();
+  if(f==='ask'||f==='buzz'||f==='answer'){h=head+`<h1 class="s" id="q">${f==='buzz'?'':esc(S.q)}</h1>`+(f==='buzz'?'<p>Aperte o botão depois que a pergunta aparecer inteira!</p>':'<div class="grid">'+S.opts.map((o,i)=>`<div class="s c${i}">${'ABCD'[i]}) ${esc(o)}</div>`).join('')+'</div>')+(f==='answer'?`<h2>Vez de ${esc(S.turn)}${S.rival?' · desafiou '+esc(S.rival)+(S.cover===null?'':S.cover?': pagou!':': correu'):''}</h2>`:f==='ask'?who():'');}
+  if(f==='reveal')h=`<h1 class="s">${esc(S.q)}</h1><h2>Resposta: ${esc(S.answer)}</h2>`+(S.quick?`<p>${S.turn?esc(S.turn)+' respondeu: '+esc(S.said||'nada'):'Ninguém apertou o botão.'}</p>`:'')+(S.cover?`<p>⚔️ ${esc(S.rival)} pagou para ver!</p>`:'')+(S.bonus?'<p>😂 Bônus da plateia: +100</p>':S.hmode==='open'&&S.said?'<p>Achou engraçada? Vote no celular!</p>':'')+board();
   if(menu)h=menuHtml();
   const k=S.round+S.phase;if(voz&&!menu&&(f==='ask'||f==='buzz')&&spoken!==k&&window.speechSynthesis){spoken=k;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(S.q);u.lang='pt-BR';speechSynthesis.speak(u)}
  }else{
   h=head;
   if(f==='lobby')h=me.host?'<h1>Você é o anfitrião 👑</h1>'+sel('cat',['Todas',...S.cats].map(c=>[c,c]))+sel('rounds',[[6,'6 rodadas'],[10,'10 rodadas'],[16,'16 rodadas']])+`<button onclick="send({t:'start',cat:$('cat').value,rounds:$('rounds').value})">Começar (mínimo 2)</button>`:`<h1>Você entrou, ${esc(me.name)}!</h1><p>Espere o anfitrião começar.</p>`;
-  if(f==='bet')h+=`<h1>Sua banca: ${me.score}</h1>`+(me.bet?`<p>Aposta de ${me.bet} registrada.</p>`:`<h2 id="v">100</h2><input type="range" id="bet" min="100" max="${me.max}" value="100" oninput="$('v').textContent=this.value">`+act('bet',"$('bet').value",'Apostar'));
-  if(f==='ask')h+=me.done?'<p>Resposta registrada!</p>':'<h2>Olhe para a TV</h2>'+[0,1,2,3].map(i=>act('vote',i,'ABCD'[i],'c'+i)).join('');
+  if(f==='bet')h+=`<h1>Sua banca: ${me.score}</h1>`+(me.bet?`<p>Aposta de ${me.bet} registrada.</p>`:'<h2>Escolha sua ficha</h2>'+[100,200,300].map((v,n)=>act('bet',v,'🪙 '+v,'c'+n)).join(''));
+  const abc=()=>(me.tip?act('tip',0,'💡 Usar minha dica'):'')+[0,1,2,3].filter(i=>!me.hide?.includes(i)).map(i=>act('vote',i,'ABCD'[i],'c'+i)).join('');
+  if(me.shield&&head)h+='<p>🛡️ Seu escudo está ativo</p>';
+  if(f==='ask')h+=me.done?'<p>Resposta registrada!</p>':'<h2>Olhe para a TV</h2>'+abc();
   if(f==='buzz')h+=me.cool?'<h1>Calma! Espere 2 segundos.</h1>':act('buzz',0,'BATER!','red');
-  if(f==='answer')h+=!me.turn?`<h1>Vez de ${esc(S.turn)}</h1>`:!me.mode?act('mode',"'multi'",`Múltipla escolha (+${me.bet})`,'c2')+act('mode',"'open'",`Já sei a resposta (+${me.bet*2})`,'c1'):me.mode==='open'?'<input id="lie" maxlength="40" placeholder="Sua resposta">'+act('vote',"$('lie').value",'Responder'):[0,1,2,3].map(i=>act('vote',i,'ABCD'[i],'c'+i)).join('');
-  if(f==='reveal')h+=`<h1>${me.gain>0?'Acertou! +'+me.gain:me.gain<0?'Errou: '+me.gain:'Banca sem mudança'}</h1><p>Banca: ${me.score}</p>`+(me.host?btn('Continuar','next'):'');
+  if(f==='answer'){
+   if(me.turn){
+    if(!me.mode)h+=act('mode',"'multi'",'Múltipla escolha','c2')+act('mode',"'open'",'Já sei a resposta','c1');
+    else if(me.done)h+='<p>Resposta enviada! Esperando o desafiado…</p>';
+    else if(me.mode==='multi')h+=abc();
+    else h+='<input id="lie" maxlength="40" placeholder="Escreva sua resposta">'+act('vote',"$('lie').value",'Responder','c1')
+     +(S.rival?`<p>Você desafiou ${esc(S.rival)}</p>`:'<p>Quer desafiar alguém? (vale metade da aposta)</p>'+sel('rv',S.players.map((p,i)=>[i,esc(p.name),p]).filter(x=>x[2].on&&x[2].name!==me.name))+act('dare',"$('rv').value",'Desafiar','c3'));
+   }else h+=`<h1>Vez de ${esc(S.turn)}</h1>`+(me.rival&&S.cover===null?`<h2>Desafio! Se ${esc(S.turn)} errar, você ganha. Se acertar, você perde.</h2>`+act('cover','true','Pago para ver','c1')+act('cover','false','Correr','c3'):'')
+     +(me.rival&&S.cover?'':me.guess===null?`<p>${esc(S.turn)} vai acertar? (vale sua ficha de ${me.bet})</p>`+act('guess','true','👍 Vai acertar','c2')+act('guess','false','👎 Vai errar','c1'):'<p>Palpite registrado!</p>')
+     +'<div class="emos">'+EM.map((e,i)=>act('emoji',i,e)).join('')+'</div>';
+  }
+  if(f==='reveal')h+=`<h1>${me.gain>0?'Acertou! +'+me.gain:me.gain<0?'Errou: '+me.gain:'Banca sem mudança'}</h1><p>Banca: ${me.score}</p>${me.saved?'<p>🛡️ Seu escudo salvou a aposta!</p>':''}`+(S.quick&&S.hmode==='open'&&!me.turn&&!me.fan?act('fan',0,'😂 Resposta engraçada!','c1'):'')+(me.host?btn('Continuar','next'):'');
   if(me.host&&head)h+='<hr>'+btn(S.paused?'Retomar':'Pausar','pause');
   if(me.host&&(head||f==='reveal'))h+=btn('Encerrar partida','stop');
  }
  if(f==='end'&&!(tv&&menu))h='<h1>Pódio 🏆</h1>'+board()+(me&&me.host?btn('Revanche','again')+btn('Fechar sala','close'):'');
- const sig=tv?h:JSON.stringify([f,S.round,S.paused,me,S.turn]);
- if(sig!==last){app.innerHTML=h;last=sig}
+ if(!tv&&(f==='buzz'||(f==='answer'&&me.turn&&!me.mode))){
+  const spot=(t,v,l,pos)=>`<button class="hit" style="${pos}" onclick="send({t:'${t}',v:${v}})">${l}</button>`;
+  const veil=(txt,pos)=>`<div class="veil" style="${pos}">${txt}</div>`;
+  const big='left:21%;width:58%;top:35%;height:32%;border-radius:50%',low='left:6%;width:88%;top:84.5%;height:13%';
+  h='<div class="full"><div class="pad">'+`<div class="info"><span>${esc(me.name)} • Banca: ${me.score} • Aposta: ${me.bet} • <b id="time"></b></span></div>`
+  +(f==='buzz'?(me.cool?veil('Calma! Espere 2 segundos.',big):spot('buzz',0,'Aperte',big))+veil('Primeiro aperte o botão',low)
+   :veil('É a sua vez! Escolha abaixo',big)+spot('mode',"'multi'",'Múltipla escolha','left:8%;width:41%;top:85%;height:11%')+spot('mode',"'open'",'Já sei a resposta','left:55%;width:39%;top:85%;height:11%'))
+  +(me.host?'<div class="host">'+btn(S.paused?'Retomar':'Pausar','pause')+btn('Encerrar','stop')+'</div>':'')+'</div></div>';
+ }
+ const sig=tv?h:JSON.stringify([f,S.round,S.paused,me,S.turn,S.rival,S.cover]);
+ if(sig!==last){const t=$('lie')?.value;app.innerHTML=h;last=sig;if(t&&$('lie'))$('lie').value=t}
  tick();
 }
 function tick(){const q=$('q');if(q&&S&&S.phase==='buzz'){const gone=S.dur-(S.paused?S.left:end-Date.now());q.textContent=S.q.slice(0,Math.ceil(S.q.length*Math.min(1,gone/3800)))}const t=$('time');if(t&&S)t.textContent=Math.ceil((S.paused?S.left:Math.max(0,end-Date.now()))/1000)+' s'}
