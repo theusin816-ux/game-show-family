@@ -15,9 +15,20 @@ button{color:#fff;background:#1f63ad;cursor:pointer;clip-path:polygon(0 6%,30% 0
 .art{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9;background:url(menu.jpg) center/cover}
 .art button{position:absolute;left:9%;width:30.5%;height:9.6%;margin:0;padding:0;background:none;border:0;box-shadow:none;clip-path:none;color:transparent}
 .art button:focus,.art button:hover{outline:5px solid #ffc43d}
+
+body{background:#a9dcd4 url(menu.jpg) right center/cover fixed;border:0}
+main{position:relative;margin:5vh 4vw;padding:20px 16px;background:#fbf3dff2 radial-gradient(#1f63ad22 1.2px,transparent 2px) 0 0/9px 9px;border:6px solid #fff;box-shadow:0 0 0 8px #2a9d8f,0 0 0 16px #d93678,0 8px 30px #0006}
+main:before,main:after{content:'';position:absolute;top:-22px;left:6%;width:110px;height:32px;background:#8fd3c8bb;transform:rotate(-7deg)}
+main:after{left:auto;right:6%;background:#f08cb5bb;transform:rotate(6deg)}
+body.tv main{margin:6vh 0 6vh 5vw;width:60vw;max-height:88vh;box-sizing:border-box;overflow:auto;font-size:1.6vw}
+body.tv h1{font-size:3vw}body.tv .grid{grid-template-columns:1fr 1fr}
+h1.s{background:#1f63ad;color:#fff}.s:nth-child(3n){background:#d5f0ea}.s:nth-child(3n+1){background:#fbd3e3}
+.s.c0{background:#1f63ad}.s.c1{background:#d93678}.s.c2{background:#207a50}.s.c3{background:#17496b}
+.red{background:#d6204e;border-radius:50%;clip-path:none;width:230px;height:230px;border:12px solid #fff;font-size:32px}
+body.hc{background:#000}body.hc main,body.hc .s{background:#fff!important;color:#000!important}body.hc button{background:#000;color:#fff}
 </style><main id="app">Conectando…</main>
 <script>
-const $=id=>document.getElementById(id),app=$('app'),room=new URLSearchParams(location.search).get('sala'),tv=!room;let menu=tv,panel='';
+const $=id=>document.getElementById(id),app=$('app'),room=new URLSearchParams(location.search).get('sala'),tv=!room;document.body.className=tv?'tv':'';let menu=tv,panel='';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 let ws,S,token=get('t'+room),nick='',wait,last='',dead=false,end=0;
@@ -50,33 +61,42 @@ const btn=(l,t)=>`<button onclick="send({t:'${t}'})">${l}</button>`;
 const sel=(id,o)=>`<select id="${id}">${o.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>`;
 function open_(p){panel=p;if(p==='jogar'){menu=false;panel=''}last='';draw()}
 function full(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()}
-const panels={config:'<h1>Configurações</h1><p>Categoria, número de perguntas e tempo são escolhidos no celular do anfitrião.</p><button onclick="full()">Tela cheia</button>',creditos:'<h1>Créditos</h1><p>Game Show Família, feito para reunir a família.</p>',sair:'<h1>Até a próxima!</h1><p>Para sair, feche o navegador.</p>'};
+let voz=get('voz')==='1',hc=get('hc')==='1',spoken='';
+const skin=()=>document.body.classList.toggle('hc',hc);skin();
+const panels={config:()=>`<h1>Configurações</h1><p>Tempo para responder</p>${[20,40,60].map(n=>`<button class="c${S.secs===n?1:3}" onclick="send({t:'cfg',secs:${n}})">${n} segundos</button>`).join('')}<button onclick="voz=!voz;set('voz',voz?'1':'0');last='';draw()">Leitura em voz alta: ${voz?'ligada':'desligada'}</button><button onclick="hc=!hc;set('hc',hc?'1':'0');skin();last='';draw()">Alto contraste: ${hc?'ligado':'desligado'}</button><button onclick="full()">Tela cheia</button>`,creditos:()=>'<h1>Créditos</h1><p>Game Show Família, feito para reunir a família.</p>',sair:()=>'<h1>Até a próxima!</h1><p>Para sair, feche o navegador.</p>'};
 function menuHtml(){
- if(panel)return panels[panel]+`<button onclick="open_('')">Voltar ao menu</button>`;
+ if(panel)return panels[panel]()+`<button onclick="open_('')">Voltar ao menu</button>`;
  return '<div class="menu"><div class="art">'+[['jogar','Jogar',45],['config','Configurações',57],['creditos','Créditos',69.3],['sair','Sair',82.5]].map(([p,l,y])=>`<button style="top:${y}%" onclick="open_('${p}')">${l}</button>`).join('')+'</div></div>'}
 addEventListener('keydown',e=>{const b=[...document.querySelectorAll('.art button')],d={ArrowDown:1,ArrowUp:-1}[e.key];if(b.length&&d){e.preventDefault();b[(b.indexOf(document.activeElement)+d+b.length)%b.length].focus()}});
 function draw(){
  if(!S)return;
- const me=S.me,f=S.phase;let h='';
- if(f==='ask'||f==='reveal')h=`<p>Pergunta ${S.round} de ${S.total} ${f==='ask'?'· <b id="time"></b>':''}${S.paused?' · Pausado':''}</p><h1 class="s">${esc(S.q)}</h1>`;
- const card=(o,i,who)=>`<div class="s c${i} ${f==='reveal'&&o!==S.answer?'no':''}"><h2>${'ABCD'[i]}) ${esc(o)}</h2>${who?esc(who.join(', ')):''}</div>`;
+ const me=S.me,f=S.phase,P=S.players;let h='';
+ const head=['bet','ask','buzz','answer'].includes(f)?`<p>Rodada ${S.round} de ${S.total} · ${S.quick?'🔴 Relâmpago':'🎲 Todos jogam'} · <b id="time"></b>${S.paused?' · Pausado':''}</p>`:'';
+ const act=(t,v,l,c='')=>`<button class="${c}" onclick="send({t:'${t}',v:${v}})">${l}</button>`;
+ const board=()=>[...P].sort((a,b)=>b.score-a.score).map((p,i)=>`<div><span class="s">${i+1}º ${p.av} ${esc(p.name)}: ${p.score}${f==='reveal'&&p.gain?` (${p.gain>0?'+':''}${p.gain})`:''}</span></div>`).join('');
  if(tv){
-  if(f==='lobby')h=`<h1>Entre pelo celular e jogue com a família!</h1><img class="qr" src="${S.qr}" alt="QR Code"><div class="code">${S.code}</div><p>${esc(S.url)}</p><p>${S.players.filter(p=>p.on).length} na sala</p>`+slips(S.players.map(p=>`${p.av} ${esc(p.name)}${p.host?' 👑':''}`))+`<br><button style="width:auto" onclick="menu=true;last='';draw()">Menu</button>`;
-  if(f==='ask')h+='<div class="grid">'+S.opts.map((o,i)=>card(o,i)).join('')+'</div>'+who();
-  if(f==='reveal')h+='<div class="grid">'+S.opts.map((o,i)=>card(o,i,S.picks[i])).join('')+'</div>'+rank();
+  if(f==='lobby')h=`<h1>Entre pelo celular!</h1><img class="qr" style="width:min(30vh,70vw)" src="${S.qr}" alt="QR Code"><div class="code">${S.code}</div><p>${esc(S.url)}</p>`+slips(P.map(p=>`${p.av} ${esc(p.name)}${p.host?' 👑':''}`))+`<br><button style="width:auto" onclick="menu=true;last='';draw()">Menu</button>`;
+  if(f==='bet')h=head+`<h1 class="s">Próximo tema: ${esc(S.cat)}</h1><p>Façam suas apostas no celular!</p>`+who();
+  if(f==='ask'||f==='buzz'||f==='answer'){h=head+`<h1 class="s" id="q">${f==='buzz'?'':esc(S.q)}</h1>`+(f==='buzz'?'<p>Aperte o botão depois que a pergunta aparecer inteira!</p>':'<div class="grid">'+S.opts.map((o,i)=>`<div class="s c${i}">${'ABCD'[i]}) ${esc(o)}</div>`).join('')+'</div>')+(f==='answer'?`<h2>Vez de ${esc(S.turn)}</h2>`:f==='ask'?who():'');}
+  if(f==='reveal')h=`<h1 class="s">${esc(S.q)}</h1><h2>Resposta: ${esc(S.answer)}</h2>`+(S.quick?`<p>${S.turn?esc(S.turn)+' respondeu: '+esc(S.said||'nada'):'Ninguém apertou o botão.'}</p>`:'')+board();
   if(menu)h=menuHtml();
+  const k=S.round+S.phase;if(voz&&!menu&&(f==='ask'||f==='buzz')&&spoken!==k&&window.speechSynthesis){spoken=k;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(S.q);u.lang='pt-BR';speechSynthesis.speak(u)}
  }else{
-  if(f==='lobby')h=me.host?'<h1>Você é o anfitrião 👑</h1>'+sel('cat',['Todas',...S.cats].map(c=>[c,c]))+sel('rounds',[[5,'5 perguntas'],[10,'10 perguntas'],[15,'15 perguntas']])+sel('level',[[0,'Calmo (60 s)'],[1,'Normal (40 s)'],[2,'Rápido (20 s)']])+`<button onclick="send({t:'start',cat:$('cat').value,rounds:$('rounds').value,level:+$('level').value})">Começar (mínimo 2)</button>`:`<h1>Você entrou, ${esc(me.name)}!</h1><p>Espere o anfitrião começar.</p>`;
-  if(f==='ask')h+=me.done?'<p>Resposta registrada!</p>':S.opts.map((o,i)=>`<button class="c${i}" onclick="send({t:'vote',text:S.opts[${i}]})">${esc(o)}</button>`).join('');
-  if(f==='reveal')h+=`<h2>${me.gain?'Acertou! +'+me.gain:'Não foi dessa vez.'}</h2><p>Resposta: ${esc(S.answer)}</p>`+(me.host?btn('Continuar','next'):'');
-  if(me.host&&f==='ask')h+='<hr>'+btn(S.paused?'Retomar':'Pausar','pause');
-  if(me.host&&(f==='ask'||f==='reveal'))h+=btn('Encerrar partida','stop');
+  h=head;
+  if(f==='lobby')h=me.host?'<h1>Você é o anfitrião 👑</h1>'+sel('cat',['Todas',...S.cats].map(c=>[c,c]))+sel('rounds',[[6,'6 rodadas'],[10,'10 rodadas'],[16,'16 rodadas']])+`<button onclick="send({t:'start',cat:$('cat').value,rounds:$('rounds').value})">Começar (mínimo 2)</button>`:`<h1>Você entrou, ${esc(me.name)}!</h1><p>Espere o anfitrião começar.</p>`;
+  if(f==='bet')h+=`<h1>Sua banca: ${me.score}</h1>`+(me.bet?`<p>Aposta de ${me.bet} registrada.</p>`:`<h2 id="v">100</h2><input type="range" id="bet" min="100" max="${me.max}" value="100" oninput="$('v').textContent=this.value">`+act('bet',"$('bet').value",'Apostar'));
+  if(f==='ask')h+=me.done?'<p>Resposta registrada!</p>':'<h2>Olhe para a TV</h2>'+[0,1,2,3].map(i=>act('vote',i,'ABCD'[i],'c'+i)).join('');
+  if(f==='buzz')h+=me.cool?'<h1>Calma! Espere 2 segundos.</h1>':act('buzz',0,'BATER!','red');
+  if(f==='answer')h+=!me.turn?`<h1>Vez de ${esc(S.turn)}</h1>`:!me.mode?act('mode',"'multi'",`Múltipla escolha (+${me.bet})`,'c2')+act('mode',"'open'",`Já sei a resposta (+${me.bet*2})`,'c1'):me.mode==='open'?'<input id="lie" maxlength="40" placeholder="Sua resposta">'+act('vote',"$('lie').value",'Responder'):[0,1,2,3].map(i=>act('vote',i,'ABCD'[i],'c'+i)).join('');
+  if(f==='reveal')h+=`<h1>${me.gain>0?'Acertou! +'+me.gain:me.gain<0?'Errou: '+me.gain:'Banca sem mudança'}</h1><p>Banca: ${me.score}</p>`+(me.host?btn('Continuar','next'):'');
+  if(me.host&&head)h+='<hr>'+btn(S.paused?'Retomar':'Pausar','pause');
+  if(me.host&&(head||f==='reveal'))h+=btn('Encerrar partida','stop');
  }
- if(f==='end'&&!(tv&&menu))h='<h1>Resultado final 🏆</h1>'+rank()+(me&&me.host?btn('Jogar de novo','again')+btn('Fechar sala','close'):'');
- const sig=tv?h:JSON.stringify([f,S.round,S.paused,me]);
+ if(f==='end'&&!(tv&&menu))h='<h1>Pódio 🏆</h1>'+board()+(me&&me.host?btn('Revanche','again')+btn('Fechar sala','close'):'');
+ const sig=tv?h:JSON.stringify([f,S.round,S.paused,me,S.turn]);
  if(sig!==last){app.innerHTML=h;last=sig}
  tick();
 }
-function tick(){const t=$('time');if(t&&S)t.textContent=Math.ceil((S.paused?S.left:Math.max(0,end-Date.now()))/1000)+' s'}
+function tick(){const q=$('q');if(q&&S&&S.phase==='buzz'){const gone=S.dur-(S.paused?S.left:end-Date.now());q.textContent=S.q.slice(0,Math.ceil(S.q.length*Math.min(1,gone/3800)))}const t=$('time');if(t&&S)t.textContent=Math.ceil((S.paused?S.left:Math.max(0,end-Date.now()))/1000)+' s'}
 setInterval(tick,300);connect();
 </script></html>
