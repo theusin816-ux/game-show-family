@@ -17,20 +17,29 @@ button{background:#ffc43d;color:#17252a;font-weight:800}
 const $=id=>document.getElementById(id),app=$('app'),room=new URLSearchParams(location.search).get('sala'),tv=!room;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
-let ws,S,token=get('t'+room),name='',last='',dead=false,end=0;
+let ws,S,token=get('t'+room),nick='',wait,last='',dead=false,end=0;
 const send=o=>ws.readyState===1&&ws.send(JSON.stringify(o));
 function connect(){ws=new WebSocket(location.origin.replace('http','ws'));
- ws.onopen=()=>{last='';tv?send({t:'tv',origin:location.origin,code:get('code'),key:get('key')}):token||name?join():form()};
+ ws.onopen=()=>{last='';tv?send({t:'tv',origin:location.origin,code:get('code'),key:get('key')}):token||nick?join():form()};
  ws.onclose=()=>{if(!dead)setTimeout(connect,1500)};
- ws.onmessage=e=>{const m=JSON.parse(e.data);
+ ws.onmessage=e=>{const m=JSON.parse(e.data);clearTimeout(wait);
   if(m.t==='key'){set('code',m.code);set('key',m.key)}
   if(m.t==='token'){token=m.token;set('t'+room,token)}
   if(m.t==='ask')form();
   if(m.t==='error')form(m.msg);
   if(m.t==='closed'){dead=true;app.innerHTML='<h1>Sala encerrada</h1>'+(tv?'<button onclick="location.reload()">Criar nova sala</button>':'<p>Escaneie o novo QR Code na TV.</p>')}
   if(m.t==='state'){S=m;end=Date.now()+m.left;draw()}};}
-function join(){send({t:'join',code:room,name,token})}
-function form(msg){last='';app.innerHTML=`<h1>Sala ${esc(room)}</h1><p>${esc(msg||'Entre na partida!')}</p><input id="n" maxlength="14" placeholder="Seu nome ou apelido"><button onclick="name=$('n').value;join()">Entrar</button>`}
+function join(){
+ last='';app.innerHTML='<h1>Entrando na sala…</h1>';
+ clearTimeout(wait);wait=setTimeout(()=>form('O servidor não respondeu. Tente de novo.'),10000);
+ send({t:'join',code:room,name:nick,token})}
+// "nick" e não "name": dentro de um onclick, "name" é o atributo do próprio botão
+function enter(){
+ nick=$('n').value.trim();
+ if(!nick)return form('Digite seu nome para entrar.');
+ if(ws.readyState!==1)return form('Sem conexão. Espere um instante e tente de novo.');
+ join()}
+function form(msg){clearTimeout(wait);last='';app.innerHTML=`<h1>Sala ${esc(room)}</h1><p>${esc(msg||'Entre na partida!')}</p><input id="n" maxlength="14" placeholder="Seu nome ou apelido" value="${esc(nick)}"><button onclick="enter()">Entrar</button>`}
 const slips=a=>a.map(t=>`<span class="s">${t}</span>`).join('');
 const rank=()=>[...S.players].sort((a,b)=>b.score-a.score).map((p,i)=>`<div><span class="s">${i+1}º ${p.av} ${esc(p.name)}: ${p.score}</span></div>`).join('');
 const who=()=>slips(S.players.map(p=>`${p.av} ${esc(p.name)} ${p.done?'✅':p.on?'✏️':'📵'}`));
