@@ -1,8 +1,11 @@
 const http=require('http'),fs=require('fs'),crypto=require('crypto'),QR=require('qrcode'),{WebSocketServer}=require('ws');
 const Q={
-Animais:[['Os polvos têm ___ corações.','três','oito','dois'],['O cocô em formato de cubo é feito pelo ___.','vombate','castor','tatu'],['O animal nacional da Escócia é o ___.','unicórnio','cervo','dragão'],['As impressões digitais do ___ são muito parecidas com as humanas.','coala','guaxinim','porco'],['Em 1932, a Austrália fez uma operação militar contra ___.','emus','coelhos','cangurus']],
-Brasil:[['Antes do Rio de Janeiro, a capital do Brasil era ___.','Salvador','Recife','Ouro Preto'],['Os primeiros selos brasileiros ficaram conhecidos como Olho de ___.','boi','gato','peixe'],['A bandeira do Brasil tem 27 ___.','estrelas','letras','faixas'],['Um dos primeiros nomes dados pelos portugueses ao Brasil foi Ilha de ___.','Vera Cruz','Santa Luzia','São Tomé']],
-Curiosidades:[['No calor, a Torre Eiffel fica um pouco mais ___.','alta','torta','azul'],['Para a botânica, a ___ é uma baga.','banana','maçã','amora'],['Na Inglaterra antiga, havia pessoas pagas para acordar os outros batendo na ___.','janela','panela','chaminé']]};
+'Nosso Brasil':[['No folclore, quem é o personagem de uma perna só, com gorro vermelho, que adora pregar peças?','Saci-Pererê','Curupira','Boitatá','Boto'],['Inaugurada em 1960 no Planalto Central, que cidade substituiu o Rio de Janeiro como capital?','Brasília','Goiânia','Salvador','Belo Horizonte'],['Que prato, muito servido aos sábados, é feito com feijão preto e carnes de porco?','Feijoada','Moqueca','Vatapá','Baião de dois'],['Qual é o maior estado brasileiro em território, coberto em grande parte pela Floresta Amazônica?','Amazonas','Pará','Mato Grosso','Minas Gerais'],['Em que festa são comuns a quadrilha, a fogueira, a canjica e as bandeirinhas coloridas?','Festa Junina','Carnaval','Folia de Reis','Oktoberfest']],
+'Ciências':[['As plantas usam a luz do Sol para produzir o próprio alimento. Como se chama esse processo?','Fotossíntese','Respiração','Digestão','Evaporação'],['Qual planeta do Sistema Solar é famoso pelos grandes anéis feitos principalmente de gelo e rocha?','Saturno','Marte','Vênus','Mercúrio'],['Ao nível do mar, a quantos graus Celsius a água pura começa a ferver?','100','50','90','212'],['Qual é o maior órgão do corpo humano, que nos protege do que vem de fora?','Pele','Fígado','Pulmão','Cérebro'],['Que gás o nosso corpo precisa retirar do ar quando respiramos?','Oxigênio','Nitrogênio','Hélio','Hidrogênio']],
+'Bichos':[['Qual é o maior animal que vive hoje na Terra, podendo passar de 25 metros?','Baleia-azul','Elefante-africano','Tubarão-baleia','Girafa'],['Qual destes mamíferos voa de verdade, batendo as asas, e costuma sair à noite?','Morcego','Esquilo-voador','Pinguim','Coruja'],['Que animal de focinho comprido usa a língua pegajosa para comer formigas?','Tamanduá','Tatu','Anta','Capivara'],['Qual é o maior roedor do mundo, muito visto perto de rios e lagoas?','Capivara','Paca','Castor','Cutia'],['Antes de ganhar asas e virar borboleta, o inseto passa uma fase da vida como o quê?','Lagarta','Girino','Alevino','Minhoca']],
+'Filmes e desenhos':[['Em O Rei Leão, como se chama o filhote que precisa crescer e voltar para assumir o reino?','Simba','Scar','Timão','Mufasa'],['Em Toy Story, qual é o nome do caubói de brinquedo que lidera a turma?','Woody','Buzz','Rex','Andy'],['Que turma dos quadrinhos, criada por Mauricio de Sousa, tem Cebolinha, Cascão e Magali?','Turma da Mônica','Turma do Pererê','Menino Maluquinho','Sítio do Picapau Amarelo'],['No seriado Chaves, onde o menino costuma se esconder na vila?','No barril','Na caixa-d’água','No armário','No telhado'],['Em Procurando Nemo, que tipo de peixe é o pequeno Nemo?','Peixe-palhaço','Peixe-dourado','Baiacu','Peixe-espada']],
+'Música':[['Que instrumento tem teclas brancas e pretas que acionam martelos para bater em cordas?','Piano','Violão','Flauta','Sanfona'],['Que cantor é chamado de Rei no Brasil e ficou famoso com a canção Emoções?','Roberto Carlos','Caetano Veloso','Gilberto Gil','Tim Maia'],['Qual ritmo é a grande marca dos desfiles das escolas no carnaval do Rio?','Samba','Frevo','Forró','Bossa nova'],['Quantas cordas tem o violão mais comum, aquele das rodas de família?','6','4','5','8'],['Luiz Gonzaga, o Rei do Baião, ficou famoso tocando qual instrumento?','Sanfona','Cavaquinho','Berimbau','Violino']],
+'Esportes':[['Quantos jogadores cada time de futebol põe em campo no começo, contando o goleiro?','11','9','10','12'],['Em que esporte a equipe manda a bola por cima da rede usando, em regra, até três toques?','Vôlei','Basquete','Handebol','Futsal'],['Qual seleção é a única pentacampeã da Copa do Mundo masculina de futebol?','Brasil','Alemanha','Itália','Argentina'],['Quantos anéis entrelaçados formam o símbolo dos Jogos Olímpicos?','5','4','6','7'],['Em que categoria do automobilismo Ayrton Senna foi três vezes campeão mundial?','Fórmula 1','Fórmula Indy','Rali','Stock Car']]};
 const rooms=new Map(),id=()=>crypto.randomBytes(9).toString('hex'),mix=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const send=(ws,o)=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
@@ -12,42 +15,34 @@ function push(r){
  const base={t:'state',code:r.code,qr:r.qr,url:r.url,phase:r.phase,paused:!!r.paused,left:r.paused||Math.max(0,r.end-Date.now()),
   round:r.i+1,total:r.qs.length,q:r.qs[r.i]?.[0],cats:Object.keys(Q),
   players:r.players.map(p=>({name:p.name,av:p.av,score:p.score,on:!!p.ws,host:p.id===r.host,done:r.phase==='lie'?!!p.lie:!!p.vote})),
-  opts:r.phase==='vote'?r.opts.map(o=>o.text):[],
-  reveal:r.phase==='reveal'?r.opts.map(o=>({text:o.text,truth:o.truth,by:o.by.map(p=>p.name),votes:r.players.filter(p=>p.vote===o.text).map(p=>p.name)})):[]};
+  opts:r.phase==='ask'||r.phase==='reveal'?r.opts:[],
+  answer:r.phase==='reveal'?r.qs[r.i][1]:null,
+  picks:r.phase==='reveal'?r.opts.map(o=>r.players.filter(p=>p.vote===o).map(p=>p.name)):[]};
  send(r.tv,base);
- for(const p of r.players)send(p.ws,{...base,me:{name:p.name,host:p.id===r.host,done:r.phase==='lie'?!!p.lie:!!p.vote,own:r.opts.find(o=>o.by.includes(p))?.text,err:p.err}});
+ for(const p of r.players)send(p.ws,{...base,me:{name:p.name,host:p.id===r.host,done:!!p.vote,gain:p.gain}});
 }
-function phase(r,ph){r.phase=ph;r.paused=0;clearTimeout(r.timer);
- if(ph==='lie'){r.opts=[];r.players.forEach(p=>{p.lie=p.vote=p.err=null});}
- if(ph==='vote'){const t=r.qs[r.i],o=[{text:t[1],truth:true,by:[]}];
-  for(const p of r.players)if(p.lie){const e=o.find(x=>norm(x.text)===norm(p.lie));e?e.by.push(p):o.push({text:p.lie,by:[p]});}
-  for(const lie of t.slice(2))if(o.length<4&&!o.some(x=>norm(x.text)===norm(lie)))o.push({text:lie,by:[]});
-  r.opts=mix(o);}
- if(ph==='reveal')for(const p of r.players){const o=r.opts.find(x=>x.text===p.vote);if(!o)continue;
-  if(o.truth)p.score+=1000;else o.by.forEach(a=>a.score+=500);}
- if(ph==='lie'||ph==='vote')run(r,r.secs*1000);else r.end=0;
+function phase(r,ph){r.phase=ph;r.paused=0;r.end=0;clearTimeout(r.timer);
+ if(ph==='ask'){r.opts=mix(r.qs[r.i].slice(1));r.players.forEach(p=>{p.vote=null;p.gain=0});run(r,r.secs*1000);}
+ if(ph==='reveal')for(const p of r.players)p.score+=p.gain;
 }
-function run(r,ms){r.end=Date.now()+ms;r.timer=setTimeout(()=>{phase(r,r.phase==='lie'?'vote':'reveal');push(r)},ms);}
-function check(r){if(r.paused||!on(r).length)return;
- if(r.phase==='lie'&&on(r).every(p=>p.lie))phase(r,'vote');
- else if(r.phase==='vote'&&on(r).every(p=>p.vote))phase(r,'reveal');}
+function run(r,ms){r.end=Date.now()+ms;r.timer=setTimeout(()=>{phase(r,'reveal');push(r)},ms);}
+function check(r){if(!r.paused&&r.phase==='ask'&&on(r).length&&on(r).every(p=>p.vote))phase(r,'reveal');}
 function act(r,p,m){
- const text=String(m.text||'').trim().slice(0,40);
- if(m.t==='lie'&&r.phase==='lie'&&!r.paused&&text&&!p.lie){
-  if(norm(text)===norm(r.qs[r.i][1]))p.err='Essa é a verdade! Invente uma mentira.';else{p.lie=text;p.err=null;}}
- if(m.t==='vote'&&r.phase==='vote'&&!r.paused&&!p.vote&&r.opts.some(o=>o.text===m.text&&!o.by.includes(p)))p.vote=m.text;
+ if(m.t==='vote'&&r.phase==='ask'&&!r.paused&&!p.vote&&r.opts.includes(m.text)){p.vote=m.text;
+  if(m.text===r.qs[r.i][1])p.gain=1000+Math.round(500*Math.max(0,r.end-Date.now())/(r.secs*1000));}
  if(p.id!==r.host)return;
  if(m.t==='start'&&r.phase==='lobby'&&on(r).length>=2){
   const pool=Q[m.cat]||Object.values(Q).flat();r.qs=mix(pool).slice(0,Math.min(+m.rounds||5,pool.length));
-  r.secs=[75,50,30][m.level]||50;r.i=0;r.players.forEach(p=>p.score=0);phase(r,'lie');}
- if(m.t==='next'&&r.phase==='reveal'){if(r.i+1<r.qs.length){r.i++;phase(r,'lie')}else phase(r,'end');}
- if(m.t==='pause'&&(r.phase==='lie'||r.phase==='vote')){
+  r.secs=[60,40,20][m.level]||40;r.i=0;r.players.forEach(p=>p.score=0);phase(r,'ask');}
+ if(m.t==='next'&&r.phase==='reveal'){if(r.i+1<r.qs.length){r.i++;phase(r,'ask')}else phase(r,'end');}
+ if(m.t==='pause'&&r.phase==='ask'){
   if(r.paused){const ms=r.paused;r.paused=0;run(r,ms)}else{r.paused=Math.max(1,r.end-Date.now());clearTimeout(r.timer)}}
  if(m.t==='stop'&&r.phase!=='lobby')phase(r,'end');
  if(m.t==='again'&&r.phase==='end'){r.i=0;r.qs=[];r.players.forEach(p=>p.score=0);phase(r,'lobby');}
  if(m.t==='close'){clearTimeout(r.timer);[r.tv,...r.players.map(p=>p.ws)].forEach(w=>send(w,{t:'closed'}));rooms.delete(r.code);}
 }
-const server=http.createServer((q,s)=>{s.writeHead(200,{'content-type':'text/html; charset=utf-8'});fs.createReadStream(__dirname+'/index.html').pipe(s)});
+const server=http.createServer((q,s)=>{const img=q.url.startsWith('/menu.jpg');s.writeHead(200,{'content-type':img?'image/jpeg':'text/html; charset=utf-8'});
+ fs.createReadStream(__dirname+(img?'/menu.jpg':'/index.html')).on('error',()=>s.end()).pipe(s)});
 new WebSocketServer({server,maxPayload:2000}).on('connection',ws=>{
  let r,p;ws.alive=true;ws.on('pong',()=>ws.alive=true);
  ws.on('message',async raw=>{let m;try{m=JSON.parse(raw)}catch{return}if(!m)return;
